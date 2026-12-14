@@ -81,7 +81,7 @@ def main() -> None:
         print("\nRun cancelled before a brief was produced.")
     except Exception as exc:
         print(f"Could not complete the run: {type(exc).__name__}: {exc}")
-        raise
+        raise SystemExit(1) from None
 
 
 if __name__ == "__main__":
