@@ -53,7 +53,7 @@ Or provide request fields directly:
 talent-scout --role "Data Analyst" --location "Bangalore" --country-code in --currency INR --output-dir outputs/bangalore-data-analyst
 ```
 
-If the role or geography is too broad, the CLI prints up to three questions. Answer them in the terminal; the graph resumes on the same thread. The in-memory checkpointer lasts only for the process lifetime, so an interrupted CLI process cannot be resumed after the process exits.
+If the role or geography is too broad, the CLI prints up to three questions. If an answer is blank or still unclear, it asks one follow-up; if required details remain missing, it stops with a clear message instead of searching an unknown country. The graph resumes on the same thread. The in-memory checkpointer lasts only for the process lifetime, so an interrupted CLI process cannot be resumed after the process exits.
 
 The output directory receives `brief.json`, `brief.md`, and `run_notes.json`. The default `outputs/` path is ignored by Git; add sample runs only after a real run and sanitize them.
 
