@@ -140,6 +140,8 @@ def _normalize(state: AgentState) -> dict[str, Any]:
 
 def _clarity(state: AgentState) -> dict[str, Any]:
     request = dict(state["request"])
+    if country := _country_code(request):
+        request["country_code"] = country
     answers = state.get("answers", {})
     if answers:
         role_answer = (answers.get("role") or answers.get("role_type") or "").strip()
@@ -186,7 +188,7 @@ def _clarity(state: AgentState) -> dict[str, Any]:
 def _route_clarity(state: AgentState) -> str:
     if state.get("request_error"):
         return "stop"
-    return "clarify" if state.get("questions") else "plan"
+    return "clarify" if _questions_for(state["request"]) else "plan"
 
 
 def _clarify(state: AgentState) -> dict[str, Any]:
