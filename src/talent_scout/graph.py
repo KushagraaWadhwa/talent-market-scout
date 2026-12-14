@@ -8,7 +8,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from typing import Annotated, Any, TypedDict
 
-from dotenv import load_dotenv
+from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, RemoveMessage, SystemMessage, ToolMessage
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
@@ -84,14 +84,28 @@ SKILL_ALIASES = {
 }
 
 
-def _model() -> ChatOpenAI:
-    if not os.getenv("OPENAI_API_KEY"):
-        raise RuntimeError("Set OPENAI_API_KEY before running the agent.")
-    return ChatOpenAI(
-        model=os.getenv("OPENAI_MODEL", "gpt-6.2-sol"),
-        temperature=0,
-        use_responses_api=True,
-    )
+def _model() -> BaseChatModel:
+    provider = os.getenv("LLM_PROVIDER", "openai").strip().lower()
+    if provider not in {"nvidia", "anthropic", "openai"}:
+        raise ValueError("Choose nvidia, anthropic or openai for LLM_PROVIDER.")
+    key_name = provider.upper() + "_API_KEY"
+    key = os.getenv(key_name, "").strip()
+    if not key:
+        raise ValueError(f"Set {key_name} in .env.")
+    if provider == "nvidia":
+        return ChatOpenAI(
+            api_key=key, base_url="https://integrate.api.nvidia.com/v1",
+            model=os.getenv("NVIDIA_MODEL") or "meta/llama-3.3-70b-instruct",
+            use_responses_api=False, timeout=90, max_retries=2,
+        )
+    if provider == "anthropic":
+        from langchain_anthropic import ChatAnthropic
+
+        model = os.getenv("ANTHROPIC_MODEL", "").strip()
+        if not model:
+            raise ValueError("Set ANTHROPIC_MODEL to an available Claude model ID.")
+        return ChatAnthropic(model=model, api_key=key, max_tokens=8192)
+    return ChatOpenAI(model=os.getenv("OPENAI_MODEL") or "gpt-6.2-sol", use_responses_api=True)
 
 
 def _country_code(request: dict[str, Any]) -> str | None:
@@ -207,7 +221,7 @@ def _plan(state: AgentState) -> dict[str, Any]:
     if not country_code:
         raise ValueError("A country code is required. Pass --country-code or answer the clarification question.")
     try:
-        planner = _model().with_structured_output(SearchPlan)
+        planner = _model().with_structured_output(SearchPlan, method="function_calling")
         plan = planner.invoke(
             "Create a concise job-posting search plan. Include title variants for this role, "
             "the requested place, the supplied two-letter country code, a recent date window "
@@ -263,7 +277,7 @@ def _search_agent(state: AgentState) -> dict[str, Any]:
         )
     except Exception as exc:
         warnings = list(state.get("warnings", []))
-        warnings.append(f"Search agent could not call the model ({type(exc).__name__}); no listings were fetched.")
+        warnings.append(str(exc) if isinstance(exc, ValueError) and str(exc).startswith(("Set ", "Choose ")) else f"Model search failed ({type(exc).__name__}). Check model access and tool support.")
         return {
             "messages": [*new_messages, AIMessage(content="Search stopped because the model was unavailable.")],
             "tool_rounds": rounds + 1,
@@ -364,14 +378,15 @@ def _skill_batches(postings: list[JobPosting]) -> list[dict[str, Any]]:
     if not postings:
         return []
     all_annotations: dict[str, set[str]] = {}
-    for start in range(0, len(postings), 200):
-        batch = postings[start:start + 200]
+    batch_size = 40
+    for start in range(0, len(postings), batch_size):
+        batch = postings[start:start + batch_size]
         evidence = [
             {"id": job.id, "title": job.title, "description": job.description[:1600]}
             for job in batch
         ]
         try:
-            llm = _model().with_structured_output(BatchSkills)
+            llm = _model().with_structured_output(BatchSkills, method="function_calling")
             result = llm.invoke(
                 "Extract concrete job skills/technologies from each posting. Return one annotation per "
                 "posting ID. Include each skill at most once per posting. Do not infer skills that are not "
@@ -413,6 +428,9 @@ def _confidence(count: int) -> Confidence:
 
 def _analyze(state: AgentState) -> dict[str, Any]:
     jobs = [JobPosting.model_validate(item) for item in state.get("postings", [])]
+    if not jobs:
+        reason = " ".join(state.get("warnings", [])) or "Try a broader title or location."
+        return {"request_error": f"No relevant postings available for a brief. {reason}"}
     annotations = _skill_batches(jobs)
     skill_counts: Counter[str] = Counter()
     evidence_by_skill: dict[str, list[str]] = {}
@@ -472,7 +490,7 @@ def _analyze(state: AgentState) -> dict[str, Any]:
     pay_summary = (
         f"{disclosure_share} postings disclose pay; {salary_band.sample_size} have comparable, non-predicted "
         f"pay in {salary_band.currency} per {salary_band.period}. Median {salary_band.median:g}; middle 50% "
-        f"{salary_band.minimum:g}–{salary_band.maximum:g}."
+        f"{salary_band.minimum:g}â€“{salary_band.maximum:g}."
         if salary_band else f"{disclosure_share} postings disclose pay. {salary_note}"
     )
 
@@ -507,7 +525,7 @@ def _analyze(state: AgentState) -> dict[str, Any]:
         summary = _model().invoke(
             "Write exactly two concise sentences for a client-facing labor-market summary using only the "
             "provided facts. Do not introduce figures or claims absent from the data.\n" + json.dumps(prompt_context, ensure_ascii=False)
-        ).content
+        ).text
         if not isinstance(summary, str):
             summary = str(summary)
         summary = " ".join(summary.split())
@@ -581,4 +599,3 @@ def build_graph():
 
 def resume_graph(app, thread_id: str, answers: dict[str, str]):
     return app.invoke(Command(resume=answers), {"configurable": {"thread_id": thread_id}})
-
