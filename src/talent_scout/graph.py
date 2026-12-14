@@ -38,6 +38,8 @@ class AgentState(TypedDict, total=False):
     request: dict[str, Any]
     questions: list[str]
     answers: dict[str, str]
+    clarification_rounds: int
+    request_error: str
     assumptions: list[str]
     search_plan: dict[str, Any]
     current_queries: list[str]
@@ -129,6 +131,8 @@ def _normalize(state: AgentState) -> dict[str, Any]:
         "tool_rounds": 0,
         "questions": [],
         "answers": {},
+        "clarification_rounds": 0,
+        "request_error": "",
         "assumptions": [],
         "warnings": [],
     }
@@ -136,33 +140,53 @@ def _normalize(state: AgentState) -> dict[str, Any]:
 
 def _clarity(state: AgentState) -> dict[str, Any]:
     request = dict(state["request"])
-    questions = _questions_for(request)
-    if questions and not state.get("answers"):
-        return {"questions": questions}
     answers = state.get("answers", {})
     if answers:
-        role_answer = answers.get("role") or answers.get("role_type")
-        location_answer = answers.get("location") or answers.get("city")
-        country_answer = answers.get("country_code") or answers.get("country")
+        role_answer = (answers.get("role") or answers.get("role_type") or "").strip()
+        location_answer = (answers.get("location") or answers.get("city") or "").strip()
+        country_answer = (answers.get("country_code") or answers.get("country") or "").strip()
         if role_answer:
-            request["role"] = role_answer.strip()
+            request["role"] = role_answer
         if location_answer:
-            request["location"] = location_answer.strip()
+            request["location"] = location_answer
         if country_answer:
-            clean_country = country_answer.strip().lower()
+            clean_country = country_answer.lower()
             if len(clean_country) == 2:
                 request["country_code"] = clean_country
             elif clean_country in COUNTRY_CODES:
                 request["country_code"] = COUNTRY_CODES[clean_country]
+    questions = _questions_for(request)
+    rounds = int(state.get("clarification_rounds", 0))
+    if questions and not answers:
+        return {"request": request, "questions": questions}
+    if questions and rounds < 1:
         assumptions = list(state.get("assumptions", []))
-        if _questions_for(request):
-            assumptions.append("The clarification remained broad; the search used the user's wording and may include unrelated roles or locations.")
-        return {"request": request, "assumptions": assumptions}
-    return {"request": request}
+        if answers:
+            assumptions.append("Some clarification answers were blank or did not resolve the ambiguity; one follow-up was asked.")
+        return {
+            "request": request,
+            "questions": questions,
+            "answers": {},
+            "clarification_rounds": rounds + 1,
+            "assumptions": assumptions,
+        }
+    if questions:
+        return {
+            "request": request,
+            "questions": questions,
+            "answers": {},
+            "request_error": "I still need a specific role and a recognizable country before searching. Please restart with those details.",
+        }
+    assumptions = list(state.get("assumptions", []))
+    if answers and rounds:
+        assumptions.append("The request was clarified in a follow-up before searching.")
+    return {"request": request, "assumptions": assumptions, "request_error": ""}
 
 
 def _route_clarity(state: AgentState) -> str:
-    return "clarify" if state.get("questions") and not state.get("answers") else "plan"
+    if state.get("request_error"):
+        return "stop"
+    return "clarify" if state.get("questions") else "plan"
 
 
 def _clarify(state: AgentState) -> dict[str, Any]:
@@ -538,7 +562,11 @@ def build_graph():
     builder.add_node("analyze", _analyze)
     builder.add_edge(START, "normalize")
     builder.add_edge("normalize", "clarity")
-    builder.add_conditional_edges("clarity", _route_clarity, {"clarify": "clarify", "plan": "plan"})
+    builder.add_conditional_edges(
+        "clarity",
+        _route_clarity,
+        {"clarify": "clarify", "plan": "plan", "stop": END},
+    )
     builder.add_edge("clarify", "clarity")
     builder.add_edge("plan", "search_agent")
     builder.add_conditional_edges("search_agent", _after_search_agent, {"tools": "tools", "collect": "collect"})
