@@ -34,7 +34,10 @@ def _as_bool(value: Any) -> bool | None:
         return None
     if isinstance(value, bool):
         return value
-    return str(value).strip().lower() in {"1", "true", "yes"}
+    flag = str(value).strip().lower()
+    if flag in {"0", "false", "no"}:
+        return False
+    return True if flag in {"1", "true", "yes"} else None
 
 
 def _normalize_ad(raw: dict[str, Any], country_code: str) -> JobPosting:

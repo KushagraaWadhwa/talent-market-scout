@@ -1,0 +1,66 @@
+{
+  "role": "Data Analyst",
+  "location": "Bangalore",
+  "summary": "Our sample includes 62 unique postings for Data Analyst in Bangalore. Of these, 59 were posted within the last 30 days.",
+  "insights": [
+    {
+      "finding": "62 unique postings were analyzed; 59 have a parseable posting date within 30 days. Top employers by count: Eurofins GSC IT DC (3), Target (3), Smiths Detection (2), Cisco (2), Euromonitor (2)",
+      "confidence": "High",
+      "postings_count": 62,
+      "evidence_ids": [
+        "5969568911",
+        "5983734064",
+        "5989783492",
+        "5987239980",
+        "5972370915"
+      ]
+    },
+    {
+      "finding": "4/62 postings (6.5%) have confirmed non-predicted pay. Estimates and unverified figures are excluded. No comparable disclosed salary with a known currency and pay period was available.",
+      "confidence": "Low",
+      "postings_count": 4,
+      "evidence_ids": [
+        "5987233012",
+        "5997996462",
+        "5967974292",
+        "5993596793"
+      ]
+    },
+    {
+      "finding": "Most frequent skills (once per posting): SQL (4), Data Science (3), Power BI (2), Python (2), Databricks (2), AI (2), Erp (1), Lims (1)",
+      "confidence": "Medium",
+      "postings_count": 10,
+      "evidence_ids": [
+        "5983734064",
+        "6000805227",
+        "5996767200",
+        "5993596793",
+        "5975254354"
+      ]
+    }
+  ],
+  "recommendations": {
+    "suggested_title": "Data Analyst",
+    "salary_band": null,
+    "top_skills": [
+      "SQL",
+      "Data Science",
+      "Power BI",
+      "Python",
+      "Databricks"
+    ],
+    "salary_note": "No comparable disclosed salary with a known currency and pay period was available."
+  },
+  "hiring_outlook": "Competitive",
+  "hiring_outlook_reason": "Many active postings indicate employers are competing for this profile; posting volume does not measure candidate supply.",
+  "run_notes": {
+    "questions_asked": [],
+    "answers_received": [],
+    "postings_retrieved": 77,
+    "unique_postings_analyzed": 62,
+    "assumptions": [],
+    "retries_used": 0,
+    "warnings": [],
+    "data_window_days": 30
+  }
+}

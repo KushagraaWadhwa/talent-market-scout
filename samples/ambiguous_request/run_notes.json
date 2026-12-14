@@ -1,0 +1,16 @@
+{
+  "questions_asked": [
+    "What kind of Engineer do you mean (for example, software, civil, or mechanical)?",
+    "Which city or metro area within Texas should I focus on?"
+  ],
+  "answers_received": [
+    "role: Software Engineer",
+    "location: Austin"
+  ],
+  "postings_retrieved": 165,
+  "unique_postings_analyzed": 149,
+  "assumptions": [],
+  "retries_used": 0,
+  "warnings": [],
+  "data_window_days": 30
+}

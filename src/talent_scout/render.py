@@ -40,7 +40,7 @@ def to_markdown(brief: MarketBrief) -> str:
         "",
         "## Hiring outlook",
         "",
-        f"**{brief.hiring_outlook.value}** — {brief.hiring_outlook_reason}",
+        f"**{brief.hiring_outlook.value}** - {brief.hiring_outlook_reason}",
         "",
         "## Run notes",
         "",

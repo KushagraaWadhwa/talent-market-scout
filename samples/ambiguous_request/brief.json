@@ -1,0 +1,73 @@
+{
+  "role": "Software Engineer",
+  "location": "Austin",
+  "summary": "Our sample includes 149 unique postings for Software Engineer in Austin. Of these, 148 were posted within the last 30 days.",
+  "insights": [
+    {
+      "finding": "149 unique postings were analyzed; 148 have a parseable posting date within 30 days. Top employers by count: Oracle (13), Elastic (12), Oracle Corporation (7), IBM (6), Trend Micro (6)",
+      "confidence": "High",
+      "postings_count": 149,
+      "evidence_ids": [
+        "5996272974",
+        "5996272946",
+        "5975947797",
+        "5994772344",
+        "5996233668"
+      ]
+    },
+    {
+      "finding": "32/149 postings (21.5%) have confirmed non-predicted pay. Estimates and unverified figures are excluded. No comparable disclosed salary with a known currency and pay period was available.",
+      "confidence": "High",
+      "postings_count": 32,
+      "evidence_ids": [
+        "5996272974",
+        "5996272946",
+        "5975947797",
+        "5994422570",
+        "5984652215"
+      ]
+    },
+    {
+      "finding": "Most frequent skills (once per posting): AI (15), Cloud-Native (8), Java (7), Python (6), Linux (4), C/C++ (4), Backend (4), Ai Agents (4)",
+      "confidence": "High",
+      "postings_count": 37,
+      "evidence_ids": [
+        "5983862005",
+        "5981891270",
+        "5981934469",
+        "5981934474",
+        "5999028462"
+      ]
+    }
+  ],
+  "recommendations": {
+    "suggested_title": "Software Engineer",
+    "salary_band": null,
+    "top_skills": [
+      "AI",
+      "Cloud-Native",
+      "Java",
+      "Python",
+      "Linux"
+    ],
+    "salary_note": "No comparable disclosed salary with a known currency and pay period was available."
+  },
+  "hiring_outlook": "Competitive",
+  "hiring_outlook_reason": "Many active postings indicate employers are competing for this profile; posting volume does not measure candidate supply.",
+  "run_notes": {
+    "questions_asked": [
+      "What kind of Engineer do you mean (for example, software, civil, or mechanical)?",
+      "Which city or metro area within Texas should I focus on?"
+    ],
+    "answers_received": [
+      "role: Software Engineer",
+      "location: Austin"
+    ],
+    "postings_retrieved": 165,
+    "unique_postings_analyzed": 149,
+    "assumptions": [],
+    "retries_used": 0,
+    "warnings": [],
+    "data_window_days": 30
+  }
+}

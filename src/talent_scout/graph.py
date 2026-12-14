@@ -435,7 +435,7 @@ def _analyze(state: AgentState) -> dict[str, Any]:
     skill_counts: Counter[str] = Counter()
     evidence_by_skill: dict[str, list[str]] = {}
     for annotation in annotations:
-        for skill in set(annotation["skills"]):
+        for skill in sorted(set(annotation["skills"])):
             skill_counts[skill] += 1
             evidence_by_skill.setdefault(skill, []).append(annotation["posting_id"])
 
@@ -445,18 +445,23 @@ def _analyze(state: AgentState) -> dict[str, Any]:
     for job in jobs:
         try:
             posted = datetime.fromisoformat((job.posted_at or "").replace("Z", "+00:00"))
-            recent += int((now - posted).days <= 30)
+            recent += int(0 <= (now - posted).total_seconds() <= 30 * 86400)
         except (ValueError, TypeError):
             continue
 
-    pay_jobs = [
+    disclosed_jobs = [
         job for job in jobs
+        if job.salary_is_predicted is False
+        and any(value is not None and value > 0 for value in (job.salary_min, job.salary_max))
+    ]
+    pay_jobs = [
+        job for job in disclosed_jobs
         if job.salary_min is not None and job.salary_max is not None
-        and job.salary_currency and job.salary_period and job.salary_is_predicted is False
+        and 0 < job.salary_min <= job.salary_max
+        and job.salary_currency and job.salary_period
     ]
     groups: dict[tuple[str, str], list[tuple[float, float, str]]] = {}
     for job in pay_jobs:
-        midpoint = (job.salary_min + job.salary_max) / 2
         groups.setdefault((job.salary_currency.upper(), job.salary_period.lower()), []).append(
             (job.salary_min, job.salary_max, job.id)
         )
@@ -485,19 +490,41 @@ def _analyze(state: AgentState) -> dict[str, Any]:
     demand_summary = f"{count} unique postings were analyzed; {recent} have a parseable posting date within 30 days."
     top_employers = ", ".join(f"{name} ({amount})" for name, amount in employers.most_common(5)) or "Employer names were unavailable."
     skill_summary = ", ".join(f"{name} ({amount})" for name, amount in skill_counts.most_common(8)) or "No reliable skill mentions were extracted."
-    disclosed = sum(1 for job in jobs if job.salary_min is not None or job.salary_max is not None)
-    disclosure_share = f"{disclosed}/{count} ({(100 * disclosed / count):.1f}%)" if count else "0/0 (not available)"
+    disclosed = len(disclosed_jobs)
     pay_summary = (
-        f"{disclosure_share} postings disclose pay; {salary_band.sample_size} have comparable, non-predicted "
-        f"pay in {salary_band.currency} per {salary_band.period}. Median {salary_band.median:g}; middle 50% "
-        f"{salary_band.minimum:g}â€“{salary_band.maximum:g}."
-        if salary_band else f"{disclosure_share} postings disclose pay. {salary_note}"
+        f"{disclosed}/{count} postings ({100 * disclosed / count:.1f}%) have confirmed "
+        "non-predicted pay. Estimates and unverified figures are excluded. "
     )
+    if salary_band:
+        pay_ids = [post_id for _, _, post_id in observations]
+        pay_summary += (
+            f"Across {len(pay_ids)} comparable ranges in {currency} per {period}, "
+            f"the median midpoint was {salary_band.median:,.2f} and the middle 50% "
+            f"ran from {salary_band.minimum:,.2f} to {salary_band.maximum:,.2f}."
+        )
+    else:
+        pay_ids = [job.id for job in disclosed_jobs]
+        pay_summary += salary_note
 
+    skill_ids = list(dict.fromkeys(
+        posting_id for skill, _ in skill_counts.most_common(8)
+        for posting_id in evidence_by_skill[skill] if posting_id
+    ))
     insights = [
-        MarketInsight(finding=f"{demand_summary} Top employers by count: {top_employers}", confidence=_confidence(count), postings_count=count, evidence_ids=[job.id for job in jobs[:5]]),
-        MarketInsight(finding=pay_summary, confidence=_confidence(len(pay_jobs)), postings_count=len(pay_jobs), evidence_ids=[job.id for job in pay_jobs[:5]]),
-        MarketInsight(finding=f"Most frequently extracted skills (counted once per posting): {skill_summary}", confidence=_confidence(sum(bool(item["skills"]) for item in annotations)), postings_count=sum(bool(item["skills"]) for item in annotations), evidence_ids=list(evidence_by_skill)[:5]),
+        MarketInsight(
+            finding=f"{demand_summary} Top employers by count: {top_employers}",
+            confidence=_confidence(count), postings_count=count,
+            evidence_ids=[job.id for job in jobs if job.id][:5],
+        ),
+        MarketInsight(
+            finding=pay_summary, confidence=_confidence(len(pay_ids)),
+            postings_count=len(pay_ids), evidence_ids=pay_ids[:5],
+        ),
+        MarketInsight(
+            finding=f"Most frequent skills (once per posting): {skill_summary}",
+            confidence=_confidence(len(skill_ids)), postings_count=len(skill_ids),
+            evidence_ids=skill_ids[:5],
+        ),
     ]
     target = int(state.get("search_plan", {}).get("target_postings", 40))
     if count < 8:
@@ -511,28 +538,10 @@ def _analyze(state: AgentState) -> dict[str, Any]:
         outlook_reason = "The observed posting volume is modest for this search; this is only a directional market signal, not a measure of available candidates."
 
     request = state["request"]
-    prompt_context = {
-        "role": request["role"], "location": request["location"], "posting_count": count,
-        "recent_postings": recent, "top_employers": employers.most_common(5),
-        "skills": skill_counts.most_common(8), "salary_band": salary_band.model_dump() if salary_band else None,
-        "salary_note": salary_note,
-    }
-    fallback_summary = (
-        f"The search found {count} unique postings for {request['role']} in {request['location']}. "
-        f"{outlook_reason}"
+    summary = (
+        f"Our sample includes {count} unique postings for {request['role']} in {request['location']}. "
+        f"Of these, {recent} were posted within the last 30 days."
     )
-    try:
-        summary = _model().invoke(
-            "Write exactly two concise sentences for a client-facing labor-market summary using only the "
-            "provided facts. Do not introduce figures or claims absent from the data.\n" + json.dumps(prompt_context, ensure_ascii=False)
-        ).text
-        if not isinstance(summary, str):
-            summary = str(summary)
-        summary = " ".join(summary.split())
-        if sum(summary.count(mark) for mark in ".!?" ) != 2:
-            summary = fallback_summary
-    except Exception:
-        summary = fallback_summary
 
     currency_note = salary_note
     if salary_band and request.get("currency") and request["currency"].upper() != salary_band.currency:
@@ -556,7 +565,7 @@ def _analyze(state: AgentState) -> dict[str, Any]:
         summary=summary,
         insights=insights,
         recommendations=Recommendations(
-            suggested_title=jobs[0].title if jobs else request["role"],
+            suggested_title=request["role"],
             salary_band=salary_band,
             top_skills=[name for name, _ in skill_counts.most_common(5)],
             salary_note=currency_note,
