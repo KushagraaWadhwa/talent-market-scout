@@ -76,6 +76,9 @@ def main() -> None:
                 print(f"- {question}")
                 answers[_answer_key(question)] = input("  Answer: ").strip()
             result = app.invoke(Command(resume=answers), config)
+        if result.get("request_error"):
+            print(f"Cannot start the search: {result['request_error']}")
+            raise SystemExit(2)
         _print_outputs(result, args.output_dir)
     except (KeyboardInterrupt, EOFError):
         print("\nRun cancelled before a brief was produced.")
