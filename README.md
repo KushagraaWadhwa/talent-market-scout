@@ -32,7 +32,9 @@ python -m pip install -e .
 
 Copy `.env.example` to `.env` and set:
 
-- `OPENAI_API_KEY` for planning and skill extraction.
+- Choose one tool-calling model with `LLM_PROVIDER`. The example selects `nvidia` with `NVIDIA_API_KEY` and `NVIDIA_MODEL` from NVIDIA Build. Use the full model ID including the vendor prefix.
+- For `anthropic`, set `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` to a direct API key and accessible model ID.
+- For `openai`, set `OPENAI_API_KEY`. Existing configurations without `LLM_PROVIDER` default to OpenAI.
 - `OPENAI_MODEL` if you want to use another OpenAI model that supports the Responses API and tool calling (default: `gpt-6.2-sol`).
 - `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` after registering for the API.
 - `ADZUNA_USE_APPROVED=true` only after confirming that your intended use is authorized.
