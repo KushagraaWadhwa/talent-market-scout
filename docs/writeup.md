@@ -4,6 +4,8 @@ The agent is a typed LangGraph `StateGraph`. Its state keeps the normalized requ
 
 Ambiguity routes into an `interrupt()` node. The CLI displays the targeted questions, gathers answers, then invokes `Command(resume=...)` using the same `thread_id` and `MemorySaver` checkpointer. This demonstrates pause/resume in a single process. A persistent database checkpointer would be needed for resumes across restarts.
 
+If the first answers are blank or do not resolve the role or country, the graph asks one follow-up. If required details are still missing, it exits before search with a plain-language message. This avoids making a country guess or returning a misleading brief.
+
 The search tool wraps Adzuna and returns normalized postings plus source errors. The model selects search queries and calls the tool; the graph controls retry count. The tool is gated because Adzuna's published terms reserve non-personal/non-academic uses, including commercial analysis, for written agreement. No live data should be fetched until permission is confirmed.
 
 Counts, employer frequency, salary quartiles, and skill frequencies are computed from normalized records. The model extracts skills by posting in batches of at most 200, but numerical summaries stay deterministic. Salary records without explicit comparable currency and period are excluded; no conversions or unit assumptions are made. A Pydantic `MarketBrief` is the single source for the JSON and Markdown views.
