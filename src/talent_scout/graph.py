@@ -251,13 +251,16 @@ def _collect(state: AgentState) -> dict[str, Any]:
         except (TypeError, json.JSONDecodeError):
             warnings.append("A jobs tool response could not be parsed and was skipped.")
             continue
-        retrieved += int(payload.get("total_results") or len(payload.get("jobs", [])))
+        fetched_jobs = payload.get("jobs", [])
+        retrieved += len(fetched_jobs)
         if payload.get("error"):
             warnings.append(str(payload["error"]))
-        for raw in payload.get("jobs", []):
+        for raw in fetched_jobs:
             try:
                 job = JobPosting.model_validate(raw)
             except Exception:
+                continue
+            if not _is_relevant(job, state["request"]["role"]):
                 continue
             key = job.id or _dedupe_key(job.model_dump())
             postings.setdefault(key, job.model_dump(mode="json"))
@@ -273,6 +276,16 @@ def _collect(state: AgentState) -> dict[str, Any]:
 def _dedupe_key(job: dict[str, Any]) -> str:
     parts = [job.get("employer"), job.get("title"), job.get("location"), job.get("url")]
     return "|".join(str(part or "").strip().lower() for part in parts)
+
+
+def _is_relevant(job: JobPosting, role: str) -> bool:
+    stop_words = {"and", "the", "for", "with", "senior", "junior", "lead", "staff", "principal"}
+    role_terms = {term for term in re.findall(r"[a-z0-9]+", role.lower()) if len(term) > 2 and term not in stop_words}
+    if not role_terms:
+        return True
+    title_terms = set(re.findall(r"[a-z0-9]+", job.title.lower()))
+    text_terms = title_terms | set(re.findall(r"[a-z0-9]+", job.description.lower()))
+    return len(role_terms & title_terms) / len(role_terms) >= 0.5 or len(role_terms & text_terms) / len(role_terms) >= 0.5
 
 
 def _coverage_route(state: AgentState) -> str:
